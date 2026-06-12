@@ -105,7 +105,26 @@ server {
         # rogue client from exhausting octo-server while still passing
         # bursty page loads. zone= names are declared in nginx.conf.
         limit_req zone=octo_api burst=60 nodelay;
-        proxy_pass         http://octo_api/;
+        # Variable + resolver (see the resolver block at the top). The
+        # original design kept /api/ on the octo_api upstream{} block for
+        # its keepalive pool, on the assumption octo-server is "never
+        # recreated in isolation". In practice operators DO recreate
+        # octo-server alone (image bump, env/secret rotation, config
+        # reload), and every time, the cached boot-time IP made the whole
+        # login surface 502 until nginx was manually bounced — the single
+        # most common papercut of this deployment. The variable form
+        # re-resolves octo-server within valid=10s, so a recreate
+        # self-heals. Cost: no upstream keepalive pool to octo-server,
+        # negligible for a self-hosted single-node docker deployment.
+        # URI handling: octo-server serves under /v1/, so strip /api/ with
+        # a rewrite, then proxy_pass with NO URI component forwards the
+        # rewritten path verbatim (same trick as /matter/ and /summary/).
+        # ORDER MATTERS: `set` is a rewrite-phase directive, and `rewrite
+        # ... break` halts the rewrite phase — so `set` MUST come before
+        # the rewrite, or $upstream_api stays empty ("no host in upstream").
+        set $upstream_api octo-server;
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass         http://$upstream_api:8090;
         proxy_http_version 1.1;
         proxy_set_header   Host              $host;
         proxy_set_header   X-Real-IP         $remote_addr;
@@ -124,7 +143,13 @@ server {
     location ^~ /v1/ {
         # Tighter rate (auth surface) — see octo_auth zone in nginx.conf.
         limit_req zone=octo_auth burst=20 nodelay;
-        proxy_pass         http://octo_api/v1/;
+        # Variable + resolver, same rationale as /api/ above: survive an
+        # octo-server recreate without a manual nginx bounce. octo-server
+        # serves /v1/ at its root, so this is an identity transform — no
+        # rewrite, and a proxy_pass with NO URI component forwards /v1/...
+        # unchanged.
+        set $upstream_api octo-server;
+        proxy_pass         http://$upstream_api:8090;
         proxy_http_version 1.1;
         proxy_set_header   Host              $host;
         proxy_set_header   X-Real-IP         $remote_addr;
