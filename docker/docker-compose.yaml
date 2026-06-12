@@ -856,6 +856,17 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-claude-sonnet-4-6}
       LLM_TIMEOUT: "30"
+      # Matter v2 engine knobs (matter-v2 branch). All optional; defaults
+      # match production cadence. Lower the watchdog minutes only for
+      # operator smoke tests of the revive/blocked tiers.
+      MATTER_PUBLIC_UI_PATH: ${MATTER_PUBLIC_UI_PATH:-/matter/ui}
+      MATTER_OUTBOX_DISPATCH_SECONDS: ${MATTER_OUTBOX_DISPATCH_SECONDS:-3}
+      MATTER_OUTBOX_REDELIVER_MINUTES: ${MATTER_OUTBOX_REDELIVER_MINUTES:-10}
+      MATTER_WATCHDOG_INTERVAL_SECONDS: ${MATTER_WATCHDOG_INTERVAL_SECONDS:-60}
+      MATTER_WATCHDOG_REVIVE_MINUTES: ${MATTER_WATCHDOG_REVIVE_MINUTES:-5}
+      MATTER_WATCHDOG_LEAF_SLA_MINUTES: ${MATTER_WATCHDOG_LEAF_SLA_MINUTES:-60}
+      MATTER_WATCHDOG_BLOCK_MINUTES: ${MATTER_WATCHDOG_BLOCK_MINUTES:-15}
+      MATTER_SCHEDULE_TICK_SECONDS: ${MATTER_SCHEDULE_TICK_SECONDS:-30}
     # Direct port, intended for operator smoke tests. Loopback by
     # default — production traffic reaches matter via nginx /matter/
     # which carries the octo_api rate-limit zone. Override
